@@ -53,6 +53,8 @@ For detailed instructions see the [Installation Guide](docs/installation.md).
 
 This bundle requires the [SuluAdminExtrasBundle](https://github.com/manuxi/SuluAdminExtrasBundle) for the `business_hours`, `public_holidays` and `holiday_dates` content types.
 
+> The bundle replaces the account model of Sulu (`sulu_contact.objects.account.model`). It cannot be combined with another bundle that replaces the account model as well.
+
 ## Twig Functions
 
 The bundle provides Twig functions for frontend use:
@@ -63,6 +65,8 @@ The bundle provides Twig functions for frontend use:
 | `get_business_hours(accountId)` | `array` | Full weekly schedule |
 | `get_today_hours(accountId)` | `array\|null` | Today's hours |
 | `is_holiday(accountId)` | `bool` | Whether today is a holiday |
+
+All functions use the time zone of PHP on the server. Yearly company holidays may span the turn of the year; public holidays apply for the year loaded in the admin (load the new year at the turn of the year).
 
 See [Features](docs/features.md) for usage examples.
 

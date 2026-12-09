@@ -45,11 +45,11 @@ Both endpoints are secured with the standard Sulu account security context.
 
 ## Twig Functions
 
-The bundle provides four Twig functions for frontend use:
+The bundle provides four Twig functions for frontend use. All of them use the time zone of PHP on the server (`date.timezone`).
 
 ### `is_open_now(accountId)`
 
-Returns `true` if the account is currently open (considering business hours, public holidays and company holidays).
+Returns `true` if the account is currently open (considering business hours, public holidays and company holidays). A slot 09:00–18:00 is open from 09:00 until before 18:00; at 18:00 it is closed.
 
 ```twig
 {% if is_open_now(account.id) %}
@@ -77,7 +77,7 @@ Returns the full weekly business hours schedule as an array.
 
 ### `get_today_hours(accountId)`
 
-Returns the business hours configuration for today (or `null` if not configured).
+Returns the business hours configuration for today (or `null` if nothing is set for the weekday). The result also holds `holiday`: on a public holiday or during company holidays `holiday` is `true` and `enabled` is `false`; the slots of the weekday stay.
 
 ```twig
 {% set today = get_today_hours(account.id) %}
@@ -92,6 +92,9 @@ Returns the business hours configuration for today (or `null` if not configured)
 
 Returns `true` if today is a public holiday or falls within a company holiday period.
 
+- **Company holidays marked "yearly"** apply on the same days every year. A period over the turn of the year (e.g. 24 Dec to 2 Jan) works as one entry.
+- **Public holidays** apply on exactly the date loaded in the admin for the selected year. At the turn of the year, load and save the holidays of the new year in the "Opening Hours" tab.
+
 ```twig
 {% if is_holiday(account.id) %}
     <p>We are closed today due to a holiday.</p>
@@ -101,6 +104,8 @@ Returns `true` if today is a public holiday or falls within a company holiday pe
 ## Entity
 
 The bundle provides a custom `Account` entity (`Manuxi\SuluExtendedAccountBundle\Entity\Account`) that extends `Sulu\Bundle\ContactBundle\Entity\Account`. It is mapped to the existing `co_accounts` table.
+
+For this the bundle sets `sulu_contact.objects.account.model` to its own class. A second bundle that replaces the account model as well does not work together with it: only one of the two classes applies.
 
 ## Dependencies
 

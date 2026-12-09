@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Yearly company holidays over the turn of the year (e.g. 24 Dec to 2 Jan) were never recognised: start and end were
+  moved into the current year, so the start lay after the end. They are now compared by month and day.
+- `is_open_now()` counted the closing minute as open (open at 18:00 with a slot ending at 18:00).
+- `get_today_hours()` ignored public and company holidays; on such a day `enabled` is now `false` and the new key
+  `holiday` is `true`.
+
+### Changed
+- Admin: "Descriptor" is now "Short description" (de: "Kurzbeschreibung") with an info text.
+- Docs: time zone, public holidays per year, the replaced account model.
+- `composer.json`: `support`.
+
+### Added
+- Unit tests for the Twig extension.
+
 ## [1.0.0] - 2026-02-19
 
 ### Changed
@@ -15,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Twig extension with 4 functions: `is_open_now()`, `get_business_hours()`, `get_today_hours()`, `is_holiday()`
-- Hard dependency on `manuxi/sulu-admin-extras-bundle` (^3.0)
+- Hard dependency on `manuxi/sulu-admin-extras-bundle` (^1.4.1)
 - New form `extended_account_openings.xml` for the opening hours tab
 - Unit tests for Twig extension
 
@@ -23,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 12 individual string columns for opening hours (`monAm`, `monPm`, `tueAm`, `tuePm`, `wedAm`, `wedPm`, `thurAm`, `thurPm`, `friAm`, `friPm`, `satAm`, `satPm`)
 - All `openings.*` translation keys (replaced by AdminExtrasBundle translations)
 
-## 2026-02-18
+## Before 1.0.0 (2026-02-18)
 
 ### Changed
 - Renamed bundle from `SuluAdditionalAccountDataBundle` to `SuluExtendedAccountBundle`

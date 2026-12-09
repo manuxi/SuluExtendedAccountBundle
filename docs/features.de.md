@@ -45,11 +45,11 @@ Beide Endpunkte sind mit dem Standard-Sulu-Account-Sicherheitskontext abgesicher
 
 ## Twig-Funktionen
 
-Das Bundle stellt vier Twig-Funktionen für die Frontend-Ausgabe bereit:
+Das Bundle stellt vier Twig-Funktionen für die Frontend-Ausgabe bereit. Alle rechnen mit der Zeitzone von PHP auf dem Server (`date.timezone`).
 
 ### `is_open_now(accountId)`
 
-Gibt `true` zurück, wenn der Account aktuell geöffnet ist (unter Berücksichtigung von Geschäftszeiten, Feiertagen und Betriebsferien).
+Gibt `true` zurück, wenn der Account aktuell geöffnet ist (unter Berücksichtigung von Geschäftszeiten, Feiertagen und Betriebsferien). Ein Zeitfenster 09:00–18:00 gilt von 09:00 bis vor 18:00; um 18:00 ist geschlossen.
 
 ```twig
 {% if is_open_now(account.id) %}
@@ -77,7 +77,7 @@ Gibt den vollständigen Wochenplan als Array zurück.
 
 ### `get_today_hours(accountId)`
 
-Gibt die Öffnungszeiten für heute zurück (oder `null` wenn nicht konfiguriert).
+Gibt die Öffnungszeiten für heute zurück (oder `null`, wenn für den Wochentag nichts eingetragen ist). Zusätzlich steht `holiday` im Ergebnis: An einem Feiertag oder in den Betriebsferien ist `holiday` `true` und `enabled` `false`, die Zeitfenster des Wochentags bleiben erhalten.
 
 ```twig
 {% set today = get_today_hours(account.id) %}
@@ -92,6 +92,9 @@ Gibt die Öffnungszeiten für heute zurück (oder `null` wenn nicht konfiguriert
 
 Gibt `true` zurück, wenn heute ein gesetzlicher Feiertag ist oder in einen Betriebsferien-Zeitraum fällt.
 
+- **Betriebsferien mit „Jährlich“** gelten jedes Jahr zu denselben Tagen. Ein Zeitraum über den Jahreswechsel (z. B. 24.12. bis 02.01.) wird als ein Eintrag erkannt.
+- **Gesetzliche Feiertage** gelten genau an dem Datum, das im Admin für das gewählte Jahr geladen wurde. Zum Jahreswechsel die Feiertage des neuen Jahres im Reiter „Öffnungszeiten“ laden und speichern.
+
 ```twig
 {% if is_holiday(account.id) %}
     <p>Wir haben heute aufgrund eines Feiertags geschlossen.</p>
@@ -101,6 +104,8 @@ Gibt `true` zurück, wenn heute ein gesetzlicher Feiertag ist oder in einen Betr
 ## Entität
 
 Das Bundle stellt eine eigene `Account`-Entität (`Manuxi\SuluExtendedAccountBundle\Entity\Account`) bereit, die `Sulu\Bundle\ContactBundle\Entity\Account` erweitert. Sie ist auf die bestehende Tabelle `co_accounts` gemappt.
+
+Das Bundle setzt dafür `sulu_contact.objects.account.model` auf die eigene Klasse. Ein zweites Bundle, das das Account-Modell ebenfalls ersetzt, verträgt sich damit nicht: Es gilt nur eine der beiden Klassen.
 
 ## Abhängigkeiten
 
