@@ -32,6 +32,7 @@
                 <property name="descriptor" type="text_line" colspan="6">
                     <meta>
                         <title>extended_account.descriptor</title>
+                        <info_text>extended_account.descriptor_info</info_text>
                     </meta>
                 </property>
 

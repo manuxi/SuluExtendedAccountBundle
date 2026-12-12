@@ -8,6 +8,10 @@
         "extended account"
     ],
     "homepage": "https://github.com/manuxi/SuluExtendedAccountBundle",
+    "support": {
+        "issues": "https://github.com/manuxi/SuluExtendedAccountBundle/issues",
+        "source": "https://github.com/manuxi/SuluExtendedAccountBundle"
+    },
     "license": "MIT",
     "authors": [
         {

@@ -10,6 +10,9 @@ use Sulu\Bundle\ContactBundle\Entity\AccountInterface;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
+/**
+ * Opening hours in Twig. All functions work with the time zone of PHP (date.timezone) on the server.
+ */
 class ExtendedAccountTwigExtension extends AbstractExtension
 {
     private const DAY_MAP = [
@@ -46,32 +49,23 @@ class ExtendedAccountTwigExtension extends AbstractExtension
             return false;
         }
 
-        $now = new \DateTime();
+        $now = $this->now();
 
         if ($this->isNonWorkingDay($now, $account)) {
             return false;
         }
 
-        $dayKey = self::DAY_MAP[(int) $now->format('N')] ?? null;
-        if (!$dayKey) {
+        $dayConfig = $this->getDayConfig($account, $now);
+        if (null === $dayConfig || !($dayConfig['enabled'] ?? false)) {
             return false;
         }
 
-        $businessHours = $account->getBusinessHours();
-        if (!$businessHours || !isset($businessHours[$dayKey])) {
-            return false;
-        }
-
-        $dayConfig = $businessHours[$dayKey];
-        if (!($dayConfig['enabled'] ?? false)) {
-            return false;
-        }
-
+        // a slot "09:00"–"18:00" is open from 09:00 up to, but not including, 18:00
         $currentTime = $now->format('H:i');
         foreach ($dayConfig['slots'] ?? [] as $slot) {
             $start = $slot['start'] ?? '';
             $end = $slot['end'] ?? '';
-            if ($start && $end && $currentTime >= $start && $currentTime <= $end) {
+            if ($start && $end && $currentTime >= $start && $currentTime < $end) {
                 return true;
             }
         }
@@ -93,7 +87,10 @@ class ExtendedAccountTwigExtension extends AbstractExtension
     }
 
     /**
-     * @return array{enabled: bool, break: bool, slots: array<array{start: string, end: string}>}|null
+     * The hours of today. On a public holiday or during company holidays the day is closed: "enabled" is false and
+     * "holiday" is true (the slots stay as configured for the weekday).
+     *
+     * @return array{enabled: bool, break: bool, slots: array<array{start: string, end: string}>, holiday: bool}|null
      */
     public function getTodayHours(int $accountId): ?array
     {
@@ -102,17 +99,20 @@ class ExtendedAccountTwigExtension extends AbstractExtension
             return null;
         }
 
-        $dayKey = self::DAY_MAP[(int) (new \DateTime())->format('N')] ?? null;
-        if (!$dayKey) {
-            return null;
+        $now = $this->now();
+        $dayConfig = $this->getDayConfig($account, $now);
+        $holiday = $this->isNonWorkingDay($now, $account);
+
+        if (null === $dayConfig) {
+            return $holiday ? ['enabled' => false, 'break' => false, 'slots' => [], 'holiday' => true] : null;
         }
 
-        $businessHours = $account->getBusinessHours();
-        if (!$businessHours || !isset($businessHours[$dayKey])) {
-            return null;
+        if ($holiday) {
+            $dayConfig['enabled'] = false;
         }
+        $dayConfig['holiday'] = $holiday;
 
-        return $businessHours[$dayKey];
+        return $dayConfig;
     }
 
     public function isHoliday(int $accountId): bool
@@ -122,24 +122,39 @@ class ExtendedAccountTwigExtension extends AbstractExtension
             return false;
         }
 
-        return $this->isNonWorkingDay(new \DateTime(), $account);
+        return $this->isNonWorkingDay($this->now(), $account);
     }
 
-    private function isNonWorkingDay(\DateTime $date, Account $account): bool
+    /**
+     * The current time; a method of its own so that tests can fix it.
+     */
+    protected function now(): \DateTimeImmutable
     {
-        $dateStr = $date->format('Y-m-d');
-
-        if ($this->isPublicHoliday($dateStr, $account)) {
-            return true;
-        }
-
-        if ($this->isCompanyHoliday($date, $account)) {
-            return true;
-        }
-
-        return false;
+        return new \DateTimeImmutable();
     }
 
+    /**
+     * @return array{enabled: bool, break: bool, slots: array<array{start: string, end: string}>}|null
+     */
+    private function getDayConfig(Account $account, \DateTimeInterface $date): ?array
+    {
+        $dayKey = self::DAY_MAP[(int) $date->format('N')] ?? null;
+        $businessHours = $account->getBusinessHours();
+        if (null === $dayKey || !$businessHours || !isset($businessHours[$dayKey])) {
+            return null;
+        }
+
+        return $businessHours[$dayKey];
+    }
+
+    private function isNonWorkingDay(\DateTimeInterface $date, Account $account): bool
+    {
+        return $this->isPublicHoliday($date->format('Y-m-d'), $account) || $this->isCompanyHoliday($date, $account);
+    }
+
+    /**
+     * Public holidays are stored with their date of the year selected in the admin; they count on exactly that date.
+     */
     private function isPublicHoliday(string $dateStr, Account $account): bool
     {
         $publicHolidays = $account->getPublicHolidays();
@@ -156,7 +171,7 @@ class ExtendedAccountTwigExtension extends AbstractExtension
         return false;
     }
 
-    private function isCompanyHoliday(\DateTime $date, Account $account): bool
+    private function isCompanyHoliday(\DateTimeInterface $date, Account $account): bool
     {
         $holidayDates = $account->getHolidayDates();
         if (!$holidayDates) {
@@ -164,7 +179,6 @@ class ExtendedAccountTwigExtension extends AbstractExtension
         }
 
         $dateStr = $date->format('Y-m-d');
-        $currentYear = (int) $date->format('Y');
 
         foreach ($holidayDates as $period) {
             $start = $period['start'] ?? '';
@@ -175,27 +189,34 @@ class ExtendedAccountTwigExtension extends AbstractExtension
             }
 
             if ($period['recurring'] ?? false) {
-                $startDate = \DateTime::createFromFormat('Y-m-d', $start);
-                $endDate = \DateTime::createFromFormat('Y-m-d', $end);
+                $startDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $start);
+                $endDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $end);
 
                 if (!$startDate || !$endDate) {
                     continue;
                 }
 
-                $startThisYear = (clone $startDate)->setDate($currentYear, (int) $startDate->format('m'), (int) $startDate->format('d'));
-                $endThisYear = (clone $endDate)->setDate($currentYear, (int) $endDate->format('m'), (int) $endDate->format('d'));
-
-                if ($dateStr >= $startThisYear->format('Y-m-d') && $dateStr <= $endThisYear->format('Y-m-d')) {
+                if ($this->isInRecurringPeriod($date->format('m-d'), $startDate->format('m-d'), $endDate->format('m-d'))) {
                     return true;
                 }
-            } else {
-                if ($dateStr >= $start && $dateStr <= $end) {
-                    return true;
-                }
+            } elseif ($dateStr >= $start && $dateStr <= $end) {
+                return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * A yearly period by month and day; one that ends before it starts (24.12. to 02.01.) spans the turn of the year.
+     */
+    private function isInRecurringPeriod(string $monthDay, string $startMonthDay, string $endMonthDay): bool
+    {
+        if ($startMonthDay <= $endMonthDay) {
+            return $monthDay >= $startMonthDay && $monthDay <= $endMonthDay;
+        }
+
+        return $monthDay >= $startMonthDay || $monthDay <= $endMonthDay;
     }
 
     private function findAccount(int $accountId): ?Account
